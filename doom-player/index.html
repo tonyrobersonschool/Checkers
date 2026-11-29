@@ -84,7 +84,7 @@ canvas{display:block;width:100%;height:100%;object-fit:contain;image-rendering:p
    status.textContent='Starting '+wadName+'…';
    boot.classList.add('hidden');canvas.focus();
    const args=['-iwad','/CHECKERS.WAD','-window','-nogui','-nomusic','-config','default.cfg','-savedir','/savefiles'];
-   Module.callMain(args);
+   window.callMain(args);
    report('started','Game launched');
   }catch(e){started=false;start.disabled=false;choose.disabled=false;boot.classList.remove('hidden');status.textContent='Could not start Doom: '+(e.message||e);log('START ERROR: '+(e.message||e),true);report('error',e.message||String(e));}
  });
