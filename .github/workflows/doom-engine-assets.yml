@@ -3,6 +3,7 @@ name: Package local Doom WebAssembly engine
 on:
   push:
     branches:
+      - main
       - doom-wasm-build
     paths:
       - .github/workflows/doom-engine-assets.yml
@@ -13,36 +14,71 @@ permissions:
 
 jobs:
   package-engine:
+    name: Download, validate, and package Doom engine
     runs-on: ubuntu-latest
     steps:
-      - name: Prepare local engine package
+      - name: Download the published engine files
+        shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
           mkdir -p doom-engine
-          curl -fL --retry 3 https://raw.githubusercontent.com/danborden1/doom-web/main/websockets-doom.js -o doom-engine/websockets-doom.js
-          curl -fL --retry 3 https://raw.githubusercontent.com/danborden1/doom-web/main/websockets-doom.wasm -o doom-engine/websockets-doom.wasm
-          curl -fL --retry 3 https://raw.githubusercontent.com/danborden1/doom-web/main/default.cfg -o doom-engine/default.cfg
-          curl -fL --retry 3 https://raw.githubusercontent.com/danborden1/doom-web/main/COPYING -o doom-engine/COPYING
-          cat > doom-engine/ENGINE-SOURCE.txt <<'EOF'
-          Chocolate Doom WebAssembly engine package.
-          Engine JS/WASM source repository: https://github.com/danborden1/doom-web
-          Corresponding source revision documented by that repository:
-          Saketh-Chandra/doom-wasm-pwa@a77edfd8bbc7
-          Original engine lineage: cloudflare/doom-wasm; Chocolate Doom.
-          The engine is GPL-2.0. Preserve COPYING and provide corresponding source
-          when redistributing these binaries. This package intentionally excludes all
-          IWAD/PWAD game data. Users must select their own legally obtained WAD.
-          EOF
+
+          BASE="https://raw.githubusercontent.com/danborden1/doom-web/main"
+          curl --fail --location --retry 4 --retry-all-errors --silent --show-error "$BASE/websockets-doom.js" -o doom-engine/websockets-doom.js
+          curl --fail --location --retry 4 --retry-all-errors --silent --show-error "$BASE/websockets-doom.wasm" -o doom-engine/websockets-doom.wasm
+          curl --fail --location --retry 4 --retry-all-errors --silent --show-error "$BASE/default.cfg" -o doom-engine/default.cfg
+          curl --fail --location --retry 4 --retry-all-errors --silent --show-error "$BASE/COPYING" -o doom-engine/COPYING
+
+      - name: Validate engine files
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
           test -s doom-engine/websockets-doom.js
           test -s doom-engine/websockets-doom.wasm
           test -s doom-engine/default.cfg
+          test -s doom-engine/COPYING
+
+          node --check doom-engine/websockets-doom.js
+
+          WASM_MAGIC="$(od -An -tx1 -N4 doom-engine/websockets-doom.wasm | tr -d ' \n')"
+          if [[ "$WASM_MAGIC" != "0061736d" ]]; then
+            echo "Invalid WebAssembly file header: $WASM_MAGIC" >&2
+            exit 1
+          fi
+
+          echo "JavaScript syntax: valid"
+          echo "WebAssembly header: valid"
           file doom-engine/websockets-doom.wasm
+          wc -c doom-engine/*
+
+      - name: Add engine source and licensing notes
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cat > doom-engine/ENGINE-SOURCE.txt <<'EOF'
+          Chocolate Doom WebAssembly engine package.
+          Engine binaries: https://github.com/danborden1/doom-web
+          Published deployment source: Saketh-Chandra/doom-wasm-pwa@5b1e1fe7385b6f0b19d60dece6adbf88f6842e20
+          Corresponding build source: Saketh-Chandra/doom-wasm-pwa@a77edfd8bbc7
+          Engine lineage: cloudflare/doom-wasm; Chocolate Doom.
+          Engine license: GPL-2.0. See COPYING and the corresponding source above.
+          This package excludes all IWAD/PWAD game data. Users must provide a
+          legally obtained WAD. Do not add DOOM1.WAD or other copyrighted game data.
+          EOF
+
+      - name: Create and verify ZIP package
+        shell: bash
+        run: |
+          set -Eeuo pipefail
           sha256sum doom-engine/* > doom-engine/SHA256SUMS.txt
-          zip -r doom-engine-assets.zip doom-engine
-      - name: Upload engine package
+          zip -qr checkers-doom-engine.zip doom-engine
+          unzip -t checkers-doom-engine.zip
+
+      - name: Upload verified engine package
         uses: actions/upload-artifact@v4
         with:
           name: checkers-doom-engine
-          path: doom-engine-assets.zip
+          path: checkers-doom-engine.zip
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
