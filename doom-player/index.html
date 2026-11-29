@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Checker's Doom Player</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;background:#080b10;color:#edf2f7;overflow:hidden}
+#root{height:100%;display:flex;flex-direction:column;min-height:0}
+#bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;background:#111923;border-bottom:1px solid #293647}
+#brand{font-weight:850;letter-spacing:.08em;color:#ff7777}
+#hint{font-size:12px;color:#b7c4d3;flex:1;min-width:180px}
+button,.filelabel{border:0;border-radius:8px;padding:9px 12px;background:#a92c35;color:#fff;font-weight:750;cursor:pointer;font-size:12px}
+button:disabled{opacity:.45;cursor:default}
+#choose{display:none}
+#screen{position:relative;flex:1;min-height:0;background:#000;display:grid;place-items:center}
+canvas{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;outline:0}
+#boot{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:22px;background:rgba(0,0,0,.94);gap:12px}
+#boot.hidden{display:none}
+#title{font-size:clamp(28px,6vw,48px);font-weight:950;letter-spacing:.16em;color:#d63d45}
+#status{font-size:13px;color:#bac6d4;max-width:620px;line-height:1.5}
+#log{width:min(700px,100%);max-height:28vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#0c1118;border:1px solid #263243;border-radius:8px;padding:8px;color:#8fb99b;font:11px/1.5 ui-monospace,monospace}
+#error{color:#ff9c9c}
+#foot{padding:7px 10px;background:#111923;color:#9cabbc;text-align:center;font-size:11px}
+</style>
+</head>
+<body>
+<div id="root">
+ <header id="bar">
+  <span id="brand">DOOM</span>
+  <span id="hint">Select a legally obtained IWAD to start. Keyboard: arrows to move/turn, Ctrl to fire, Space to use, Shift to run.</span>
+  <input id="choose" type="file" accept=".wad,.WAD">
+  <label class="filelabel" for="choose">Choose WAD</label>
+  <button id="start" disabled>Start game</button>
+  <button id="full">Fullscreen</button>
+ </header>
+ <main id="screen">
+  <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+  <section id="boot">
+   <div id="title">CHECKER'S DOOM</div>
+   <div id="status">Loading the local WebAssembly engine…</div>
+   <div id="log"></div>
+  </section>
+ </main>
+ <footer id="foot">Runs locally inside Checker’s · Closing the game stops its isolated engine frame.</footer>
+</div>
+<script>
+(function(){
+ 'use strict';
+ const canvas=document.getElementById('canvas'),boot=document.getElementById('boot'),status=document.getElementById('status'),logEl=document.getElementById('log'),choose=document.getElementById('choose'),start=document.getElementById('start');
+ let wadBytes=null,wadName='',ready=false,started=false,lines=0;
+ const log=(s,isError)=>{if(lines++>250)return;const d=document.createElement('div');if(isError)d.id='error';d.textContent=String(s);logEl.appendChild(d);logEl.scrollTop=logEl.scrollHeight;};
+ const report=(state,detail)=>{try{parent.postMessage({type:'ck-doom-status',state,detail},'*')}catch(e){}};
+ window.addEventListener('error',e=>{log('ERROR: '+(e.message||'Engine error'),true);report('error',e.message||'Engine error');});
+ window.addEventListener('unhandledrejection',e=>{const m=e.reason&&e.reason.message||String(e.reason||'Unknown error');log('ERROR: '+m,true);report('error',m);});
+ window.Module={
+  canvas,noInitialRun:true,noExitRuntime:true,
+  print:s=>log(s),printErr:s=>log(s,true),
+  setStatus:s=>{if(s){status.textContent=s;report('loading',s)}},
+  monitorRunDependencies:n=>{status.textContent='Preparing engine ('+n+' dependencies remaining)…';},
+  preRun:function(){try{Module.FS.mkdir('/savefiles')}catch(e){}},
+  onRuntimeInitialized:function(){ready=true;start.disabled=!wadBytes;status.textContent=wadBytes?'Engine ready. Press Start game.':'Engine ready. Choose your DOOM1.WAD file to continue.';log('WebAssembly engine initialized.');report('ready','Engine initialized');},
+  onExit:function(code){log('Engine exited with status '+code,true);report('exit','Engine exited with status '+code);}
+ };
+ choose.addEventListener('change',async()=>{
+  const f=choose.files&&choose.files[0];if(!f)return;
+  try{
+   const bytes=new Uint8Array(await f.arrayBuffer());
+   const magic=String.fromCharCode(bytes[0],bytes[1],bytes[2],bytes[3]);
+   if(magic!=='IWAD'){throw new Error('That file is not a valid IWAD. Select DOOM1.WAD or another IWAD file.');}
+   wadBytes=bytes;wadName=f.name;start.disabled=!ready;
+   status.textContent='Selected '+wadName+' ('+(bytes.byteLength/1048576).toFixed(2)+' MB). '+(ready?'Press Start game.':'Waiting for engine…');
+   log('Selected IWAD: '+wadName+' ('+bytes.byteLength+' bytes)');
+   report('wad-selected',wadName);
+  }catch(e){wadBytes=null;start.disabled=true;status.textContent=e.message;log(e.message,true);}
+ });
+ start.addEventListener('click',()=>{
+  if(!ready||!wadBytes||started)return;
+  try{
+   Module.FS.writeFile('/CHECKERS.WAD',wadBytes);
+   started=true;start.disabled=true;choose.disabled=true;
+   status.textContent='Starting '+wadName+'…';
+   boot.classList.add('hidden');canvas.focus();
+   const args=['-iwad','/CHECKERS.WAD','-window','-nogui','-nomusic','-config','default.cfg','-savedir','/savefiles'];
+   Module.callMain(args);
+   report('started','Game launched');
+  }catch(e){started=false;start.disabled=false;choose.disabled=false;boot.classList.remove('hidden');status.textContent='Could not start Doom: '+(e.message||e);log('START ERROR: '+(e.message||e),true);report('error',e.message||String(e));}
+ });
+ document.getElementById('full').addEventListener('click',()=>{const el=document.getElementById('root');if(el.requestFullscreen)el.requestFullscreen();});
+ const script=document.createElement('script');script.src='../doom-engine/websockets-doom.js';script.async=true;
+ script.onerror=()=>{status.textContent='Could not load the local Doom engine files. Make sure the doom-engine folder is beside this player folder.';log('Failed to load ../doom-engine/websockets-doom.js',true);report('error','Engine JavaScript could not be loaded');};
+ document.body.appendChild(script);
+})();
+</script>
+</body>
+</html>
