@@ -60,7 +60,7 @@ canvas{display:block;width:100%;height:100%;object-fit:contain;image-rendering:p
   print:s=>log(s),printErr:s=>log(s,true),
   setStatus:s=>{if(s){status.textContent=s;report('loading',s)}},
   monitorRunDependencies:n=>{status.textContent='Preparing engine ('+n+' dependencies remaining)…';},
-  preRun:function(){try{Module.FS.mkdir('/savefiles')}catch(e){}},
+  preRun:function(){try{Module.FS.mkdir('/savefiles')}catch(e){};Module.FS.createPreloadedFile('', 'default.cfg', '../doom-engine/default.cfg', true, true);},
   onRuntimeInitialized:function(){ready=true;start.disabled=!wadBytes;status.textContent=wadBytes?'Engine ready. Press Start game.':'Engine ready. Choose your DOOM1.WAD file to continue.';log('WebAssembly engine initialized.');report('ready','Engine initialized');},
   onExit:function(code){log('Engine exited with status '+code,true);report('exit','Engine exited with status '+code);}
  };
