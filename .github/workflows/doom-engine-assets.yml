@@ -24,15 +24,15 @@ jobs:
           curl -fL --retry 3 https://raw.githubusercontent.com/danborden1/doom-web/main/default.cfg -o doom-engine/default.cfg
           curl -fL --retry 3 https://raw.githubusercontent.com/danborden1/doom-web/main/COPYING -o doom-engine/COPYING
           cat > doom-engine/ENGINE-SOURCE.txt <<'EOF'
-Chocolate Doom WebAssembly engine package.
-Engine JS/WASM source repository: https://github.com/danborden1/doom-web
-Corresponding source revision documented by that repository:
-Saketh-Chandra/doom-wasm-pwa@a77edfd8bbc7
-Original engine lineage: cloudflare/doom-wasm; Chocolate Doom.
-The engine is GPL-2.0. Preserve COPYING and provide corresponding source
-when redistributing these binaries. This package intentionally excludes all
-IWAD/PWAD game data. Users must select their own legally obtained WAD.
-EOF
+          Chocolate Doom WebAssembly engine package.
+          Engine JS/WASM source repository: https://github.com/danborden1/doom-web
+          Corresponding source revision documented by that repository:
+          Saketh-Chandra/doom-wasm-pwa@a77edfd8bbc7
+          Original engine lineage: cloudflare/doom-wasm; Chocolate Doom.
+          The engine is GPL-2.0. Preserve COPYING and provide corresponding source
+          when redistributing these binaries. This package intentionally excludes all
+          IWAD/PWAD game data. Users must select their own legally obtained WAD.
+          EOF
           test -s doom-engine/websockets-doom.js
           test -s doom-engine/websockets-doom.wasm
           test -s doom-engine/default.cfg
