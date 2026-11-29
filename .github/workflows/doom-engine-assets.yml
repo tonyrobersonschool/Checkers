@@ -86,13 +86,13 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          zip -qr checkers-doom-engine.zip doom-engine
-          unzip -t checkers-doom-engine.zip
+          zip -qr checkers-doom-runtime.zip doom-engine doom-player
+          unzip -t checkers-doom-runtime.zip
 
       - name: Upload verified engine package
         uses: actions/upload-artifact@v4
         with:
-          name: checkers-doom-engine
-          path: checkers-doom-engine.zip
+          name: checkers-doom-runtime
+          path: checkers-doom-runtime.zip
           if-no-files-found: error
           retention-days: 14
