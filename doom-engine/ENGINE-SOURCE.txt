@@ -1,0 +1,8 @@
+Chocolate Doom WebAssembly engine package.
+Engine binaries: https://github.com/danborden1/doom-web
+Published deployment source: Saketh-Chandra/doom-wasm-pwa@5b1e1fe7385b6f0b19d60dece6adbf88f6842e20
+Corresponding build source: Saketh-Chandra/doom-wasm-pwa@a77edfd8bbc7
+Engine lineage: cloudflare/doom-wasm; Chocolate Doom.
+Engine license: GPL-2.0. See COPYING and the corresponding source above.
+This package excludes all IWAD/PWAD game data. Users supply their own
+legally obtained IWAD. No copyrighted game data is included.
